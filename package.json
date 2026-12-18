@@ -1,23 +1,35 @@
 {
-  "name": "pi-hunk",
+  "name": "pi-hunk-agent",
   "version": "0.1.0",
   "private": true,
-  "type": "module",
-  "engines": {
-    "node": ">=24.2.0"
-  },
-  "scripts": {
-    "check": "tsc --noEmit"
-  },
   "keywords": [
     "pi-package"
   ],
-  "pi": {
-    "extensions": ["./src/index.ts"],
-    "messages": "read-only"
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt --write",
+    "format:check": "oxfmt --check"
+  },
+  "dependencies": {
+    "effect": "^4.2.1"
   },
   "devDependencies": {
+    "@earendil-works/pi-coding-agent": "^1.10.0",
     "@types/node": "^24.3.1",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
     "typescript": "^5.9.2"
+  },
+  "engines": {
+    "node": ">=24.2.0"
+  },
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ],
+    "messages": "read-only"
   }
 }

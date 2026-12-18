@@ -1,10 +1,13 @@
 {
-  "compilerOptions": {
-    "target": "ES2024",
-    "module": "NodeNext",
-    "strict": true,
-    "noEmit": true,
-    "erasableSyntaxOnly": true
-  },
-  "include": ["src"]
+	"compilerOptions": {
+		"target": "ES2024",
+		"module": "NodeNext",
+		"strict": true,
+		"noEmit": true,
+		"erasableSyntaxOnly": false,
+		"allowImportingTsExtensions": true
+	},
+	"include": [
+		"src"
+	]
 }

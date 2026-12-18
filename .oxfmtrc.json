@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": ["pnpm-lock.yaml"],
+  "overrides": [
+    {
+      "files": ["*.ts", "tsconfig.json"],
+      "options": { "useTabs": true }
+    }
+  ]
+}
