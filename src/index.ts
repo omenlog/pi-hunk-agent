@@ -1,4 +1,4 @@
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Effect, Fiber, Stream, Deferred } from "effect";
 import Hunk from "./hunk.ts";
 import type { Note } from "./hunk.ts";
@@ -64,13 +64,13 @@ export default function hunkExtension(pi: ExtensionAPI): void {
 	let pendingResponse: Deferred.Deferred<string | undefined> | undefined;
 	let savedResponse: string | undefined;
 
-	// function notify(
-	// 	ctx: ExtensionContext,
-	// 	message: string,
-	// 	level: "info" | "warning" | "error",
-	// ): void {
-	// 	if (ctx.hasUI) ctx.ui.notify(message, level);
-	// }
+	function notify(
+		ctx: ExtensionContext,
+		message: string,
+		level: "info" | "warning" | "error",
+	): void {
+		if (ctx.hasUI) ctx.ui.notify(message, level);
+	}
 
 	function send(note: Note) {
 		return Effect.gen(function* () {
@@ -94,6 +94,9 @@ export default function hunkExtension(pi: ExtensionAPI): void {
 	pi.on("session_start", async (_event, ctx) => {
 		hunk = new Hunk(pi, ctx.cwd);
 		pollingFiber = hunk.notes$.pipe(
+			Stream.tapError(() =>
+				Effect.sync(() => notify(ctx, "Could not load Hunk notes. Polling stopped.", "error")),
+			),
 			Stream.runForEach(send),
 			Effect.tapCause((cause) => Effect.logError(cause)),
 			Effect.runFork,
