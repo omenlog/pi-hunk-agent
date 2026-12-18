@@ -93,20 +93,35 @@ export default function hunkExtension(pi: ExtensionAPI): void {
 
 	pi.on("session_start", async (_event, ctx) => {
 		hunk = new Hunk(pi, ctx.cwd);
-		pollingFiber = hunk.notes$.pipe(
-			Stream.tapError(() =>
-				Effect.sync(() => notify(ctx, "Could not load Hunk notes. Polling stopped.", "error")),
-			),
-			Stream.runForEach(send),
-			Effect.tapCause((cause) => Effect.logError(cause)),
-			Effect.runFork,
-		);
+	});
+
+	pi.registerCommand("hunk-reconnect", {
+		description: "Start or resume polling for Hunk review notes",
+		handler: async (_args, ctx) => {
+			if (pollingFiber) {
+				notify(ctx, "Hunk polling is already running.", "info");
+				return;
+			}
+
+			notify(ctx, "Starting Hunk polling.", "info");
+			pollingFiber = hunk.notes$.pipe(
+				Stream.runForEach(send),
+				Effect.catch(() =>
+					Effect.sync(() =>
+						notify(ctx, "Hunk polling stopped. Run /hunk-reconnect to retry.", "error"),
+					),
+				),
+				Effect.runFork,
+			);
+			pollingFiber.addObserver(() => {
+				pollingFiber = undefined;
+			});
+		},
 	});
 
 	pi.on("session_shutdown", async () => {
 		if (pollingFiber) {
 			await Effect.runPromise(Fiber.interrupt(pollingFiber));
-			pollingFiber = undefined;
 			pendingResponse = undefined;
 			savedResponse = undefined;
 		}
