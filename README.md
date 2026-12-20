@@ -2,7 +2,7 @@
 
 ### Demo
 
-https://github.com/user-attachments/assets/ec8c372b-fb86-46b0-b083-aeb2c7f17694
+[![Watch demo](https://raw.githubusercontent.com/omenlog/pi-hunk-agent/main/assets/demo-cover.png)](https://github.com/user-attachments/assets/ec8c372b-fb86-46b0-b083-aeb2c7f17694)
 
 A [Pi](https://pi.dev) extension that sends Hunk review comments to the agent one at a time and posts its final responses back to the original threads.
 
@@ -19,6 +19,8 @@ pi install npm:pi-hunk-agent
 ```
 
 Start `pi` from the repository under review. When you're ready, open a Hunk review and run `/hunk-reconnect` in Pi. The extension doesn't contact Hunk until you run the command.
+
+Enable Hunk agent notes in the review to see Pi's responses.
 
 ## Configuration
 
@@ -48,13 +50,3 @@ export PI_HUNK_POLL_INTERVAL_MS=3000
 
 If the agent is interrupted or returns no text, the extension skips the reply and the comment remains eligible for the next poll. The extension records the comment ID when the reply command returns, without checking its exit code. A failed reply can therefore go unnoticed. If polling stops, run `/hunk-reconnect` to resume. Running it while polling is active does not start a second poller.
 
-## Development
-
-From a local pi-hunk-agent checkout, install dependencies and run the checks:
-
-```sh
-pnpm install
-pnpm check
-pnpm lint
-pnpm format:check
-```

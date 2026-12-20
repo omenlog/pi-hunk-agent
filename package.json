@@ -1,6 +1,7 @@
 {
   "name": "pi-hunk-agent",
   "version": "0.1.1",
+  "license": "MIT",
   "keywords": [
     "pi-package"
   ],
