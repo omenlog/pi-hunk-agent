@@ -1,5 +1,9 @@
 # pi-hunk-agent
 
+### Demo
+
+https://github.com/user-attachments/assets/ec8c372b-fb86-46b0-b083-aeb2c7f17694
+
 A [Pi](https://pi.dev) extension that sends Hunk review comments to the agent one at a time and posts its final responses back to the original threads.
 
 **Existing comments are included.** The extension tracks processed comment IDs only for the current Pi session. Starting a new session can send previously answered comments to the agent again.
