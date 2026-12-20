@@ -20,7 +20,7 @@ pi install npm:pi-hunk-agent
 
 Start `pi` from the repository under review. Pi checks for a Hunk review immediately. If Hunk is unavailable, Pi silently retries every 30 seconds by default.
 
-The footer shows **● Hunk** in green when connected and **○ Hunk** dimmed when waiting or paused.
+The footer shows **● Hunk** in green when connected and **○ Hunk** in red when disconnected or paused.
 
 - `/hunk-reconnect` retries immediately or resumes paused polling.
 - `/hunk-disconnect` pauses polling and retries until you reconnect or start a new Pi session.

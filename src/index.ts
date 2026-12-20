@@ -98,7 +98,7 @@ export default function hunkExtension(pi: ExtensionAPI): void {
 		if (ctx.hasUI) {
 			ctx.ui.setStatus(
 				"hunk",
-				active ? "\x1b[32m● Hunk\x1b[39m" : ctx.ui.theme.fg("dim", "○ Hunk"),
+				active ? "\x1b[32m● Hunk\x1b[39m" : "\x1b[31m○ Hunk\x1b[39m",
 			);
 		}
 	}
