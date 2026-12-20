@@ -158,18 +158,17 @@ class Hunk {
 			Effect.map(buildNotesMap),
 			Effect.map(getThreadNotesIds(noteId)),
 			Effect.tap((idsToDelete) =>
-				Effect.gen({ self: this }, function* () {
-					for (const id of idsToDelete) {
-						yield* this.deleteNote(id);
-					}
-				}),
+				Effect.forEach(idsToDelete, (id) => this.deleteNote(id), { discard: true }),
 			),
 		);
 	}
 
-	get notes$() {
+	notes$(onConnected: () => void) {
 		return Stream.fromEffectSchedule(
-			this.getNotes().pipe(Effect.map((data) => this.filterProcessedComments(data))),
+			this.getNotes().pipe(
+				Effect.tap(() => Effect.sync(onConnected)),
+				Effect.map((data) => this.filterProcessedComments(data)),
+			),
 			Schedule.spaced(this.config.pollIntervalMs),
 		).pipe(Stream.flattenIterable);
 	}

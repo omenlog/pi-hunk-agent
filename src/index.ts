@@ -1,5 +1,5 @@
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { Effect, Fiber, Stream, Deferred, Result } from "effect";
+import { Effect, Fiber, Stream, Deferred, Result, Schedule } from "effect";
 import Hunk from "./hunk.ts";
 import type { Note } from "./hunk.ts";
 
@@ -69,7 +69,7 @@ export default function hunkExtension(pi: ExtensionAPI): void {
 				if (note.body === "d" && hunk) {
 					hunk
 						.deleteThread(note.noteId)
-						.pipe(Effect.catch((error) => Effect.sync(() => notify(ctx, "error", error.message))));
+						.pipe(Effect.catch((error) => Effect.sync(() => notify(ctx, error.message, "error"))));
 					return;
 				}
 				const deferred = yield* Deferred.make<string | undefined>();
@@ -90,51 +90,75 @@ export default function hunkExtension(pi: ExtensionAPI): void {
 		};
 	}
 
-	function startPolling(client: Hunk, ctx: ExtensionContext) {
-		notify(ctx, "Starting Hunk polling.", "info");
-		pollingFiber = client.notes$.pipe(
-			Stream.runForEach(processNote(ctx)),
-			Effect.catch(() =>
-				Effect.sync(() =>
-					notify(ctx, "Hunk polling stopped. Run /hunk-reconnect to retry.", "error"),
-				),
-			),
-			Effect.runFork,
-		);
+	let connected: boolean | undefined;
+
+	function setConnected(ctx: ExtensionContext, active: boolean) {
+		if (connected === active) return;
+		connected = active;
+		if (ctx.hasUI) {
+			ctx.ui.setStatus(
+				"hunk",
+				active ? "\x1b[32m● Hunk\x1b[39m" : ctx.ui.theme.fg("dim", "○ Hunk"),
+			);
+		}
+	}
+
+	function startPolling(ctx: ExtensionContext) {
+		if (pollingFiber) return;
+		setConnected(ctx, false);
+		if (!hunk) {
+			const result = Effect.runSync(Effect.result(Hunk.create(pi, ctx.cwd)));
+			if (Result.isFailure(result)) {
+				notify(ctx, `Invalid Hunk configuration: ${result.failure.message}`, "error");
+				return;
+			}
+			hunk = result.success;
+		}
+
+		pollingFiber = hunk
+			.notes$(() => setConnected(ctx, true))
+			.pipe(
+				Stream.runForEach(processNote(ctx)),
+				Effect.tapError(() => Effect.sync(() => setConnected(ctx, false))),
+				Effect.retry(Schedule.spaced("30 seconds")),
+				Effect.runFork,
+			);
 		pollingFiber.addObserver(() => {
 			pollingFiber = undefined;
+			setConnected(ctx, false);
 		});
 	}
 
+	async function stopPolling() {
+		if (pollingFiber) await Effect.runPromise(Fiber.interrupt(pollingFiber));
+		pendingResponse = undefined;
+		savedResponse = undefined;
+	}
+
+	pi.on("session_start", (_event, ctx) => startPolling(ctx));
+
 	pi.registerCommand("hunk-reconnect", {
-		description: "Start or resume polling for Hunk review notes",
+		description: "Resume Hunk polling or retry immediately",
 		handler: async (_args, ctx) => {
-			if (pollingFiber) {
-				notify(ctx, "Hunk polling is already running.", "info");
-				return;
-			}
-
-			// creating hunk instance
-			if (!hunk) {
-				const result = Effect.runSync(Effect.result(Hunk.create(pi, ctx.cwd)));
-				if (Result.isFailure(result)) {
-					notify(ctx, `Invalid Hunk configuration: ${result.failure.message}`, "error");
-					return;
-				}
-				hunk = result.success;
-			}
-
-			startPolling(hunk, ctx);
+			// Never interrupt an active review turn to force a connection check.
+			if (connected) return;
+			await stopPolling();
+			startPolling(ctx);
 		},
 	});
 
-	pi.on("session_shutdown", async () => {
+	pi.registerCommand("hunk-disconnect", {
+		description: "Pause Hunk polling until /hunk-reconnect or the next session",
+		handler: async () => {
+			await stopPolling();
+		},
+	});
+
+	pi.on("session_shutdown", async (_event, ctx) => {
+		await stopPolling();
 		hunk = undefined;
-		if (pollingFiber) {
-			await Effect.runPromise(Fiber.interrupt(pollingFiber));
-			pendingResponse = undefined;
-			savedResponse = undefined;
-		}
+		connected = undefined;
+		if (ctx.hasUI) ctx.ui.setStatus("hunk", undefined);
 	});
 
 	pi.on("agent_end", async (event) => {
