@@ -18,7 +18,7 @@ Once published, install the extension from npm:
 pi install npm:pi-hunk-agent
 ```
 
-Start `pi` from the repository under review. Pi checks for a Hunk review immediately. If Hunk is unavailable, Pi silently retries every 30 seconds.
+Start `pi` from the repository under review. Pi checks for a Hunk review immediately. If Hunk is unavailable, Pi silently retries every 30 seconds by default.
 
 The footer shows **● Hunk** in green when connected and **○ Hunk** dimmed when waiting or paused.
 
@@ -34,10 +34,11 @@ Set these optional environment variables before starting Pi. Values must be whol
 | Variable                     | Default | Purpose                           |
 | ---------------------------- | ------: | --------------------------------- |
 | `PI_HUNK_COMMAND_TIMEOUT_MS` |    5000 | Timeout for each Hunk CLI command |
-| `PI_HUNK_POLL_INTERVAL_MS`   |    2000 | Delay between polls               |
+| `PI_HUNK_POLL_INTERVAL_MS`   |    2000 | Delay between successful polls    |
+| `PI_HUNK_RETRY_INTERVAL_MS`  |   30000 | Delay before retrying after errors |
 
 ```sh
-PI_HUNK_COMMAND_TIMEOUT_MS=10000 PI_HUNK_POLL_INTERVAL_MS=3000 pi
+PI_HUNK_COMMAND_TIMEOUT_MS=10000 PI_HUNK_POLL_INTERVAL_MS=3000 PI_HUNK_RETRY_INTERVAL_MS=15000 pi
 ```
 
 To use the same settings across repositories, add these lines to your shell profile (for example, `~/.zshrc`) and start Pi from a new shell:
@@ -45,6 +46,7 @@ To use the same settings across repositories, add these lines to your shell prof
 ```sh
 export PI_HUNK_COMMAND_TIMEOUT_MS=10000
 export PI_HUNK_POLL_INTERVAL_MS=3000
+export PI_HUNK_RETRY_INTERVAL_MS=15000
 ```
 
 ## How it works

@@ -39,6 +39,9 @@ const settings = Config.all({
 	pollIntervalMs: Config.schema(Milliseconds, "PI_HUNK_POLL_INTERVAL_MS").pipe(
 		Config.withDefault(2_000),
 	),
+	retryIntervalMs: Config.schema(Milliseconds, "PI_HUNK_RETRY_INTERVAL_MS").pipe(
+		Config.withDefault(30_000),
+	),
 });
 
 class Hunk {
@@ -85,9 +88,13 @@ class Hunk {
 	private constructor(
 		private pi: ExtensionAPI,
 		private repo: string,
-		private config: { commandTimeoutMs: number; pollIntervalMs: number },
+		private config: { commandTimeoutMs: number; pollIntervalMs: number; retryIntervalMs: number },
 	) {
 		this.processedCommentIds = new Set();
+	}
+
+	get retryIntervalMs() {
+		return this.config.retryIntervalMs;
 	}
 
 	private filterProcessedComments({ comments }: HunkData) {

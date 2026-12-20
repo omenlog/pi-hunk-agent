@@ -120,7 +120,7 @@ export default function hunkExtension(pi: ExtensionAPI): void {
 			.pipe(
 				Stream.runForEach(processNote(ctx)),
 				Effect.tapError(() => Effect.sync(() => setConnected(ctx, false))),
-				Effect.retry(Schedule.spaced("30 seconds")),
+				Effect.retry(Schedule.spaced(hunk.retryIntervalMs)),
 				Effect.runFork,
 			);
 		pollingFiber.addObserver(() => {
