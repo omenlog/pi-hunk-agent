@@ -1,5 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Config, Data, Effect, Schedule, Schema, Stream } from "effect";
+import { Atom, AtomRegistry } from "effect/reactivity";
 
 export class ErrorGettingNotes extends Data.TaggedError("ErrorGettingNotes")<{ message: string }> {}
 export class ErrorDeletingNote extends Data.TaggedError("ErrorDeletingNote")<{ message: string }> {}
@@ -22,6 +23,8 @@ const HunkDataSchema = Schema.Struct({
 	),
 });
 
+// creating decoder function from schema
+const decodeHunkData = Schema.decodeEffect(Schema.fromJsonString(HunkDataSchema));
 export type HunkData = typeof HunkDataSchema.Type;
 export type Note = HunkData["comments"][number];
 
@@ -43,6 +46,8 @@ const settings = Config.all({
 		Config.withDefault(30_000),
 	),
 });
+
+type HunkStatus = "connected" | "disconnected";
 
 class Hunk {
 	static create(pi: ExtensionAPI, repo: string) {
@@ -89,12 +94,26 @@ class Hunk {
 		private pi: ExtensionAPI,
 		private repo: string,
 		private config: { commandTimeoutMs: number; pollIntervalMs: number; retryIntervalMs: number },
+		private readonly statusAtom = Atom.make<HunkStatus>("disconnected"),
+		private readonly atomRegistry = AtomRegistry.make(),
 	) {
 		this.processedCommentIds = new Set();
 	}
 
 	get retryIntervalMs() {
 		return this.config.retryIntervalMs;
+	}
+
+	private updateStatus(newStatus: HunkStatus) {
+		this.atomRegistry.set(this.statusAtom, newStatus);
+	}
+
+	get status() {
+		return this.atomRegistry.get(this.statusAtom);
+	}
+
+	subscribeStatus(observer: (_: HunkStatus) => void) {
+		return this.atomRegistry.subscribe(this.statusAtom, observer, { immediate: true });
 	}
 
 	private filterProcessedComments({ comments }: HunkData) {
@@ -124,7 +143,7 @@ class Hunk {
 							}),
 						),
 			),
-			Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(HunkDataSchema))),
+			Effect.flatMap(decodeHunkData),
 		);
 	}
 
@@ -170,14 +189,21 @@ class Hunk {
 		);
 	}
 
-	notes$(onConnected: () => void) {
+	get notes$() {
 		return Stream.fromEffectSchedule(
 			this.getNotes().pipe(
-				Effect.tap(() => Effect.sync(onConnected)),
+				Effect.tap(() => Effect.sync(() => this.updateStatus("connected"))),
 				Effect.map((data) => this.filterProcessedComments(data)),
 			),
 			Schedule.spaced(this.config.pollIntervalMs),
-		).pipe(Stream.flattenIterable);
+		).pipe(
+			Stream.flattenIterable,
+			Stream.ensuring(Effect.sync(() => this.updateStatus("disconnected"))),
+		);
+	}
+
+	tearDown() {
+		this.atomRegistry.dispose();
 	}
 }
 

@@ -90,42 +90,36 @@ export default function hunkExtension(pi: ExtensionAPI): void {
 		};
 	}
 
-	let connected: boolean | undefined;
-
 	function setConnected(ctx: ExtensionContext, active: boolean) {
-		if (connected === active) return;
-		connected = active;
 		if (ctx.hasUI) {
-			ctx.ui.setStatus(
-				"hunk",
-				active ? "\x1b[32m● Hunk\x1b[39m" : "\x1b[31m○ Hunk\x1b[39m",
-			);
+			ctx.ui.setStatus("hunk", active ? "\x1b[32m● Hunk\x1b[39m" : "\x1b[31m○ Hunk\x1b[39m");
 		}
 	}
 
 	function startPolling(ctx: ExtensionContext) {
 		if (pollingFiber) return;
-		setConnected(ctx, false);
 		if (!hunk) {
 			const result = Effect.runSync(Effect.result(Hunk.create(pi, ctx.cwd)));
 			if (Result.isFailure(result)) {
+				setConnected(ctx, false);
 				notify(ctx, `Invalid Hunk configuration: ${result.failure.message}`, "error");
 				return;
 			}
 			hunk = result.success;
 		}
 
-		pollingFiber = hunk
-			.notes$(() => setConnected(ctx, true))
-			.pipe(
-				Stream.runForEach(processNote(ctx)),
-				Effect.tapError(() => Effect.sync(() => setConnected(ctx, false))),
-				Effect.retry(Schedule.spaced(hunk.retryIntervalMs)),
-				Effect.runFork,
-			);
+		const unsubscribe = hunk.subscribeStatus((newStatus) =>
+			setConnected(ctx, newStatus === "connected"),
+		);
+
+		pollingFiber = hunk.notes$.pipe(
+			Stream.runForEach(processNote(ctx)),
+			Effect.retry(Schedule.spaced(hunk.retryIntervalMs)),
+			Effect.runFork,
+		);
 		pollingFiber.addObserver(() => {
 			pollingFiber = undefined;
-			setConnected(ctx, false);
+			unsubscribe();
 		});
 	}
 
@@ -141,7 +135,7 @@ export default function hunkExtension(pi: ExtensionAPI): void {
 		description: "Resume Hunk polling or retry immediately",
 		handler: async (_args, ctx) => {
 			// Never interrupt an active review turn to force a connection check.
-			if (connected) return;
+			if (hunk?.status === "connected") return;
 			await stopPolling();
 			startPolling(ctx);
 		},
@@ -156,8 +150,8 @@ export default function hunkExtension(pi: ExtensionAPI): void {
 
 	pi.on("session_shutdown", async (_event, ctx) => {
 		await stopPolling();
+		hunk?.tearDown();
 		hunk = undefined;
-		connected = undefined;
 		if (ctx.hasUI) ctx.ui.setStatus("hunk", undefined);
 	});
 
