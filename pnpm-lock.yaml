@@ -9,7 +9,7 @@ importers:
   .:
     dependencies:
       effect:
-        specifier: ^4.2.1
+        specifier: 4.2.1
         version: 4.2.1
     devDependencies:
       '@earendil-works/pi-coding-agent':

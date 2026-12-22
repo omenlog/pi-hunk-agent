@@ -2,6 +2,10 @@
   "name": "pi-hunk-agent",
   "version": "0.1.4",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/omenlog/pi-hunk-agent.git"
+  },
   "keywords": [
     "pi-package"
   ],
@@ -14,7 +18,7 @@
     "format:check": "oxfmt --check"
   },
   "dependencies": {
-    "effect": "^4.2.1"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "^1.10.0",
